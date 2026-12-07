@@ -2,6 +2,8 @@ FROM docker.io/library/python:3.15.2-slim@sha256:c4158543ecb725b99e57d129dfd43d7
 
 COPY --from=ghcr.io/astral-sh/uv:0.13.6@sha256:af22a52f5eafef3d78e551599d405c02df61919d18028f0cea8eda93bc9986d0 /uv /bin/uv
 
+# copy, not clone: uv's file cloning fails inside rootless BuildKit (ENOSPC); same as the other Meru Python apps.
+ENV UV_LINK_MODE=copy UV_NO_CACHE=1
 WORKDIR /app
 # Dependencies first, so a code change doesn't rebuild them.
 COPY pyproject.toml uv.lock README.md ./
