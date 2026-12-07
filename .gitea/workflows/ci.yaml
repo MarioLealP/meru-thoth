@@ -17,6 +17,7 @@ on:
 
 jobs:
   checks:
+    if: github.repository != 'Meru/nuwa-python'
     runs-on: sindri-check # python 3.15 + uv + git (see the runner's labels)
     services:
       postgres:
@@ -38,8 +39,8 @@ jobs:
         run: |
           git config --global --add safe.directory "$PWD" # the workspace volume isn't owned by the job's user
           git init --quiet .
-          git remote add origin "https://sindri:${{ gitea.token }}@git.clockmost.com/${{ gitea.repository }}.git"
-          git fetch --quiet origin "${{ gitea.ref }}" # whole history: the checks read commit trailers since main
+          git remote add origin "https://sindri:${{ github.token }}@git.clockmost.com/${{ github.repository }}.git"
+          git fetch --quiet origin "${{ github.ref }}" # whole history: the checks read commit trailers since main
           git checkout --quiet -B work FETCH_HEAD # (one ref per fetch: FETCH_HEAD is the first ref fetched)
           git fetch --quiet origin "+refs/heads/main:refs/remotes/origin/main" # the contract checks compare against it
 
@@ -56,9 +57,21 @@ jobs:
         run: |
           git config --global --add safe.directory "$PWD"
           git init --quiet .
-          git remote add origin "https://sindri:${{ gitea.token }}@git.clockmost.com/${{ gitea.repository }}.git"
-          git fetch --quiet --depth 1 origin "${{ gitea.ref }}" # a PR's commit lives under refs/pull/<n>/...
+          git remote add origin "https://sindri:${{ github.token }}@git.clockmost.com/${{ github.repository }}.git"
+          git fetch --quiet --depth 1 origin "${{ github.ref }}" # a PR's commit lives under refs/pull/<n>/...
           git checkout --quiet -B work FETCH_HEAD
 
       - name: build
-        run: scripts/build.sh build --frontend dockerfile.v0 --local context=. --local dockerfile=.
+        run: |
+          # A pull request that only changes deploy/ (values, the marker) can't change the image: no build, and the
+          # required check still goes green. main skips those pushes already (paths-ignore above). Compared with
+          # main's tip, so main having moved on only ever means building when it wasn't needed, never the reverse.
+          if [ "${{ github.event_name }}" = pull_request ]; then
+            git fetch --quiet --depth 1 origin "${{ github.base_ref }}"
+            # grep without -q reads everything: an early exit would cut git off (SIGPIPE) and, under pipefail, skip.
+            if [ -z "$(git diff --name-only FETCH_HEAD work | grep -v '^deploy/')" ]; then
+              echo "only deploy/ changed - nothing to build"
+              exit 0
+            fi
+          fi
+          scripts/build.sh build --frontend dockerfile.v0 --local context=. --local dockerfile=.
