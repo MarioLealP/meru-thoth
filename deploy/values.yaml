@@ -3,8 +3,8 @@ name: thoth
 owner: mario
 image:
   repository: zot.clockmost.com/meru/thoth
-  digest: sha256:eac3ab969ab7762eb4859b4eeacdb23252c6375ab29efebbf881e84e62697c09
-  tag: "1cbfd4be54ac"
+  digest: sha256:71e2c19dcee9cc0743261ab24f474c6ec9bc44baa3a9688ab6094011167d4166
+  tag: "a171f3ca6aa6"
 port: 8080
 heartbeat:
   readyPath: /ready # the database answers and every stored row fits the catalog
